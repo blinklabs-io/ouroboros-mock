@@ -20,10 +20,9 @@ import (
 	"testing"
 	"time"
 
+	ouroboros "github.com/blinklabs-io/gouroboros"
 	ouroboros_mock "github.com/blinklabs-io/ouroboros-mock"
 	"github.com/blinklabs-io/ouroboros-mock/internal/lifecycle"
-
-	ouroboros "github.com/blinklabs-io/gouroboros"
 	"go.uber.org/goleak"
 )
 

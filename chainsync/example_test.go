@@ -22,10 +22,9 @@ import (
 	"github.com/blinklabs-io/gouroboros/ledger/common"
 	"github.com/blinklabs-io/gouroboros/protocol/chainsync"
 	pcommon "github.com/blinklabs-io/gouroboros/protocol/common"
+	csmock "github.com/blinklabs-io/ouroboros-mock/chainsync"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
-
-	csmock "github.com/blinklabs-io/ouroboros-mock/chainsync"
 )
 
 // exampleChainServer is the kind of chain-sync server a downstream consumer

@@ -27,11 +27,10 @@ import (
 	"github.com/blinklabs-io/gouroboros/ledger/common"
 	"github.com/blinklabs-io/gouroboros/protocol/chainsync"
 	pcommon "github.com/blinklabs-io/gouroboros/protocol/common"
-	"github.com/stretchr/testify/require"
-	"go.uber.org/goleak"
-
 	csmock "github.com/blinklabs-io/ouroboros-mock/chainsync"
 	"github.com/blinklabs-io/ouroboros-mock/internal/lifecycle"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
 )
 
 // serverAction performs a single outbound send from within a RequestNext
