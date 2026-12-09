@@ -15,9 +15,11 @@
 package conformance
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/blinklabs-io/gouroboros/ledger/common"
+	"github.com/blinklabs-io/gouroboros/ledger/conway"
 	"github.com/blinklabs-io/ouroboros-mock/ledger"
 	"github.com/stretchr/testify/require"
 )
@@ -67,4 +69,27 @@ func TestCommitteeCertificateLedgerStateDelegatesCapabilities(t *testing.T) {
 	gotHot, err := state.CommitteeHotCredentialMember(common.Credential{})
 	require.NoError(t, err)
 	require.Same(t, hot, gotHot)
+}
+
+func TestConwayVectorRulesIncludeDepositRules(t *testing.T) {
+	titles := []string{
+		"Conway.Imp.ConwayImpSpec - Version 10.GOVCERT.fails for.invalid deposit provided with DRep registration cert",
+		"Conway.Imp.ConwayImpSpec - Version 10.DELEG.Register stake credential.With incorrect deposit",
+		"Conway.Imp.ConwayImpSpec - Version 10.GOV.Predicate failures.ProposalDepositIncorrect",
+	}
+	required := map[string]common.UtxoValidationRuleFunc{
+		"UtxoValidateCertificateDeposits": conway.UtxoValidateCertificateDeposits,
+		"UtxoValidateProposalDeposit":     conway.UtxoValidateProposalDeposit,
+	}
+	for _, title := range titles {
+		present := make(map[uintptr]bool)
+		for _, rule := range ValidationRulesForVector(title) {
+			present[reflect.ValueOf(rule).Pointer()] = true
+		}
+		for name, rule := range required {
+			if !present[reflect.ValueOf(rule).Pointer()] {
+				t.Errorf("%s: rule set omits %s", title, name)
+			}
+		}
+	}
 }
