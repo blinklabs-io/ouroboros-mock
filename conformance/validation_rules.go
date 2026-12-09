@@ -118,6 +118,7 @@ var ConformanceValidationRules = []common.UtxoValidationRuleFunc{
 	conway.UtxoValidateMetadata,
 	conway.UtxoValidateProposalProcedures,
 	conway.UtxoValidateProposalNetworkIds,
+	conway.UtxoValidateProposalDeposit,
 	conway.UtxoValidateEmptyTreasuryWithdrawals,
 	conway.UtxoValidateIsValidFlag,
 	conway.UtxoValidateRequiredVKeyWitnesses,
@@ -153,6 +154,7 @@ var ConformanceValidationRules = []common.UtxoValidationRuleFunc{
 	conway.UtxoValidatePlutusScripts,
 	conway.UtxoValidateNativeScripts,
 	conway.UtxoValidateDelegation,
+	conway.UtxoValidateCertificateDeposits,
 	conway.UtxoValidateWithdrawals,
 	// The exact credential-aware Validator phase runs before this core rule.
 	// Retain both so conformance exercises the upstream ledger rule while the

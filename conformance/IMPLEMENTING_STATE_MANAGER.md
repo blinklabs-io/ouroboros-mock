@@ -68,6 +68,19 @@ EpochForSlot(slot uint64) (uint64, error)
 A backend without it fails committee-update proposals with
 `CommitteeExpiryEpochUnavailableError`.
 
+Conway certificate deposits are checked against the deposit each stake
+credential paid at registration, through gouroboros' optional
+`common.StakeCredentialDepositState`:
+
+```go
+StakeCredentialDeposit(common.Credential) (*uint64, error)
+```
+
+Return the recorded deposit for a registered credential. A backend without it
+fails a transaction with a certificate for a registered credential with
+`CertificateDepositStateUnavailableError`, and a nil deposit for a
+registered credential fails with `CertificateDepositStateInconsistentError`.
+
 Add a compile-time check to catch missing methods early:
 
 ```go

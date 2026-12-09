@@ -231,6 +231,24 @@ func (s *stubBackend) CommitteeHotCredentialMember(
 	return inner.CommitteeHotCredentialMember(hotCredential)
 }
 
+// StakeCredentialDeposit forwards gouroboros' optional
+// StakeCredentialDepositState capability. The Conway certificate deposit rule
+// reads the deposit a registered credential paid, and fails a transaction
+// with a certificate for a registered credential with
+// CertificateDepositStateUnavailableError when the capability is missing.
+func (s *stubBackend) StakeCredentialDeposit(
+	c common.Credential,
+) (*uint64, error) {
+	inner, ok := s.getInner().(common.StakeCredentialDepositState)
+	if !ok {
+		return nil, fmt.Errorf(
+			"inner state provider %T does not implement StakeCredentialDepositState",
+			s.getInner(),
+		)
+	}
+	return inner.StakeCredentialDeposit(c)
+}
+
 func (s *stubBackend) DRepRegistration(
 	credential common.Credential,
 ) (*common.DRepRegistration, error) {
