@@ -3,7 +3,7 @@ module github.com/blinklabs-io/ouroboros-mock
 go 1.26.11
 
 require (
-	github.com/blinklabs-io/gouroboros v0.224.3
+	github.com/blinklabs-io/gouroboros v0.227.0
 	github.com/blinklabs-io/plutigo v0.13.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/stretchr/testify v1.12.1
