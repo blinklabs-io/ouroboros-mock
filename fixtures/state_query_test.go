@@ -65,7 +65,7 @@ func stateQueryJSONSamples(
 	require.Equal(t, fixtures.KindStateQueryResult, fixture.Kind)
 	data, err := fixture.Read()
 	require.NoError(t, err)
-	var samples []json.RawMessage
+	samples := []json.RawMessage{}
 	require.NoError(t, json.Unmarshal(data, &samples))
 	return samples
 }
@@ -189,7 +189,7 @@ func TestDijkstraStateQueryScalarGoldens(t *testing.T) {
 	votes := stateQuerySamples(
 		t, harness, dijkstraStateQueryRoot+"cbor/queryStakePoolDefaultVote.cbor",
 	)
-	var wantVotes []string
+	wantVotes := []string{}
 	require.NoError(t, json.Unmarshal(
 		[]byte(mustReadFixture(
 			t, harness, dijkstraStateQueryRoot+"json/queryStakePoolDefaultVote.json",
@@ -209,7 +209,7 @@ func TestDijkstraStateQueryScalarGoldens(t *testing.T) {
 	hashes := stateQuerySamples(
 		t, harness, dijkstraStateQueryRoot+"cbor/queryConstitutionHash.cbor",
 	)
-	var wantHashes []string
+	wantHashes := []string{}
 	require.NoError(t, json.Unmarshal(
 		[]byte(mustReadFixture(
 			t, harness, dijkstraStateQueryRoot+"json/queryConstitutionHash.json",

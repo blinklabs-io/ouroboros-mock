@@ -817,6 +817,13 @@ type translationProtocolVersion struct {
 }
 
 func validateTranslationCase(items []cbor.RawMessage) error {
+	if len(items) < translationCaseWidthLegacy {
+		return fmt.Errorf(
+			"translation case has %d fields, want at least %d",
+			len(items),
+			translationCaseWidthLegacy,
+		)
+	}
 	var version translationProtocolVersion
 	if _, err := cbor.Decode(items[0], &version); err != nil {
 		return fmt.Errorf(
