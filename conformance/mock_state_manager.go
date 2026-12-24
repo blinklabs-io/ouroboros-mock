@@ -1369,7 +1369,15 @@ func (m *MockStateManager) enactProposal(
 		// Apply parameter updates to protocol parameters
 		if proposal.ParameterUpdate != nil {
 			if conwayPP, ok := m.protocolParams.(*conway.ConwayProtocolParameters); ok {
-				applyParameterUpdate(conwayPP, proposal.ParameterUpdate)
+				if err := applyParameterUpdate(
+					conwayPP,
+					proposal.ParameterUpdate,
+				); err != nil {
+					return fmt.Errorf(
+						"apply enacted parameter update: %w",
+						err,
+					)
+				}
 			}
 		}
 	case common.GovActionTypeHardForkInitiation:
@@ -1462,9 +1470,9 @@ func (m *MockStateManager) enactProposal(
 func applyParameterUpdate(
 	pp *conway.ConwayProtocolParameters,
 	update *conway.ConwayProtocolParameterUpdate,
-) {
+) error {
 	// Use the existing Update method which properly handles all protocol parameter fields
-	pp.Update(update)
+	return pp.Update(update)
 }
 
 // GetStateProvider implements StateManager.GetStateProvider.

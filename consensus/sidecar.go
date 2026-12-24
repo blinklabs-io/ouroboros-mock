@@ -105,7 +105,7 @@ func (s *Sidecar) connect(parent context.Context) error {
 		return fmt.Errorf("dial %s: %w", s.cfg.Address, err)
 	}
 
-	chainSyncCfg := chainsync.NewConfig(
+	chainSyncCfg, err := chainsync.NewConfig(
 		// PipelineLimit=1 keeps the chainsync syncLoop's
 		// "request, wait, request" cadence to a single in-flight
 		// message at a time. That makes the per-step capture
@@ -119,6 +119,10 @@ func (s *Sidecar) connect(parent context.Context) error {
 		chainsync.WithRollForwardRawFunc(s.recorder.OnRollForwardRaw),
 		chainsync.WithRollBackwardFunc(s.recorder.OnRollBackward),
 	)
+	if err != nil {
+		_ = raw.Close()
+		return fmt.Errorf("chainsync config: %w", err)
+	}
 
 	oConn, err := ouroboros.NewConnection(
 		ouroboros.WithConnection(raw),

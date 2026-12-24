@@ -213,7 +213,9 @@ func ApplyProtocolParameterUpdate(
 		if !ok {
 			return fmt.Errorf("unexpected Conway update type %T", update.Value())
 		}
-		pp.Update(u)
+		if err := pp.Update(u); err != nil {
+			return err
+		}
 	case *dijkstra.DijkstraProtocolParameters:
 		u, ok := update.Dijkstra()
 		if !ok {

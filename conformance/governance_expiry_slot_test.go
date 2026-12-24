@@ -50,6 +50,10 @@ func voteOnExpiry(
 		Type: common.VoterTypeDRepKeyHash,
 		Hash: common.Blake2b224{0xe2},
 	}
+	// The reference checks expiry only for votes by known voters, and
+	// gouroboros skips a voter it cannot find, so the DRep must be registered.
+	deposit := uint64(0)
+	sm.drepRegistrations[keyCredential(voter.Hash)] = &deposit
 	tx := &conway.ConwayTransaction{TxIsValid: true}
 	tx.Body.TxVotingProcedures = common.VotingProcedures{
 		&voter: {&actionId: common.VotingProcedure{Vote: common.GovVoteYes}},

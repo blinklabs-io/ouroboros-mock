@@ -68,7 +68,7 @@ func TestFollowerFinishWaitsForReceiveCallback(t *testing.T) {
 	defer up.Close()
 	f := &Follower{events: newEventStream(), watchDone: make(chan struct{})}
 	entered, release := make(chan struct{}), make(chan struct{})
-	conn, err := ouroboros.New(ouroboros.WithConnection(up.Pipe()), ouroboros.WithNetworkMagic(mock.MockNetworkMagic), ouroboros.WithNodeToNode(true), ouroboros.WithChainSyncConfig(chainsync.NewConfig(
+	csCfg, err := chainsync.NewConfig(
 		chainsync.WithRollForwardFunc(func(ctx chainsync.CallbackContext, kind uint, data any, tip chainsync.Tip) error {
 			close(entered)
 			<-release
@@ -77,7 +77,9 @@ func TestFollowerFinishWaitsForReceiveCallback(t *testing.T) {
 		chainsync.WithRollBackwardFunc(f.rollBackward),
 		chainsync.WithIntersectFoundFunc(f.intersectFound),
 		chainsync.WithAwaitReplyFunc(f.awaitReply),
-	)))
+	)
+	require.NoError(t, err)
+	conn, err := ouroboros.New(ouroboros.WithConnection(up.Pipe()), ouroboros.WithNetworkMagic(mock.MockNetworkMagic), ouroboros.WithNodeToNode(true), ouroboros.WithChainSyncConfig(csCfg))
 	require.NoError(t, err)
 	f.conn = conn
 	require.NoError(t, conn.ChainSync().Client.Sync([]pcommon.Point{pcommon.NewPointOrigin()}))
