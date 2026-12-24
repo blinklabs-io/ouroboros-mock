@@ -20,6 +20,8 @@ import (
 	"encoding/json"
 	"math"
 	"math/big"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -335,4 +337,63 @@ func TestAlonzoNodeIssue4228BlockGoldenDecodes(t *testing.T) {
 	block, err := fixture.DecodeLedgerBlock()
 	require.NoError(t, err)
 	require.Equal(t, int(ledger.BlockTypeAlonzo), block.Type())
+}
+
+// queryStakePoolState samples are checked against the gouroboros stake pool
+// state record, so a pool whose record is not a valid entry is rejected.
+func TestDijkstraStakePoolStateGoldenRejectsMalformedPoolRecord(t *testing.T) {
+	t.Parallel()
+	cborRel := dijkstraStateQueryRoot + "cbor/queryStakePoolState.cbor"
+	jsonRel := dijkstraStateQueryRoot + "json/queryStakePoolState.json"
+	upstream := fixtures.NewHarness(fixtures.HarnessConfig{})
+	samples := stateQuerySamples(t, upstream, cborRel)
+	// The first sample is the empty map; a later one registers pools.
+	var poolID ledger.Blake2b224
+	found := false
+	for _, sample := range samples {
+		var pools map[ledger.Blake2b224]cbor.RawMessage
+		_, err := cbor.Decode([]byte(sample), &pools)
+		require.NoError(t, err)
+		for id := range pools {
+			poolID, found = id, true
+			break
+		}
+		if found {
+			break
+		}
+	}
+	require.True(t, found, "no golden sample registers a pool")
+
+	for name, record := range map[string]any{
+		"integer record":     0,
+		"empty array record": []any{},
+		"short array record": []any{0, 1, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			bad, err := cbor.Encode([]any{
+				map[ledger.Blake2b224]any{poolID: record},
+			})
+			require.NoError(t, err)
+
+			// The JSON golden must pair with the CBOR one, one sample each.
+			root := t.TempDir()
+			for rel, data := range map[string][]byte{
+				cborRel:        bad,
+				jsonRel:        []byte("[{}]"),
+				"manifest.txt": []byte("./" + cborRel + "\n./" + jsonRel + "\n"),
+			} {
+				dst := filepath.Join(root, filepath.FromSlash(rel))
+				require.NoError(t, os.MkdirAll(filepath.Dir(dst), 0o755))
+				require.NoError(t, os.WriteFile(dst, data, 0o644))
+			}
+			harness := fixtures.NewHarness(
+				fixtures.HarnessConfig{FixturesRoot: root},
+			)
+			result, err := harness.ExecuteFixture(cborRel)
+			require.NoError(t, err)
+			require.Error(t, result.Error)
+			require.False(t, result.Success)
+		})
+	}
 }

@@ -112,9 +112,8 @@ var stateQueryDecoders = map[string]stateQueryDecoder{
 	"queryStakePoolDefaultVote":      decodeStateQuery[uint](false),
 	"queryStakePoolDelegsAndRewards": decodeStateQuery[localstatequery.FilteredDelegationsAndRewardAccountsResult](true),
 	"queryStakePoolRelays":           decodeStateQuery[map[lcommon.Blake2b224]stateQueryPoolRelays](false),
-	// gouroboros has no stake-pool-state result type; check the pool-keyed map.
-	"queryStakePoolState": decodeStateQuery[map[lcommon.Blake2b224]cbor.RawMessage](false),
-	"queryStakeSnapshots": decodeStateQuery[localstatequery.StakeSnapshotsResult](false),
+	"queryStakePoolState":            decodeStateQuery[localstatequery.StakePoolStateResult](true),
+	"queryStakeSnapshots":            decodeStateQuery[localstatequery.StakeSnapshotsResult](false),
 }
 
 func executeStateQueryResultFixture(

@@ -81,8 +81,9 @@ the same `IntersectMBO/cardano-ledger` revision as the other ledger goldens.
 Each state-query golden is one array of results of a single query. The CBOR
 files hold the bare ledger result and are decoded with gouroboros result
 types; each JSON file pairs with its CBOR file and must hold the same number
-of samples. gouroboros has no stake-pool-state result type, so
-`queryStakePoolState` is checked as a pool-keyed map only.
+of samples. `queryStakePoolState` is decoded as
+`localstatequery.StakePoolStateResult`, so every pool record must be a valid
+stake pool state entry.
 The harness decodes `tx.cbor` and checks its Dijkstra account-balance interval
 fields and absent starting intervals. Byron `ssc/CommitmentsMap`,
 `OpeningsMap`, `SharesMap` and `VssCertificatesMap` retain their original
