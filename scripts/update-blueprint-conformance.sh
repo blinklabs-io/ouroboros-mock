@@ -11,7 +11,7 @@ SUBMODULE_ARCHIVE="${BLUEPRINT_DIR}/src/ledger/conformance-test-vectors/vectors.
 # nor ignored paths, so this file is what reaches downstream consumers.
 TRACKED_ARCHIVE="${ROOT_DIR}/conformance/blueprint-vectors.tar.gz"
 DEST_DIR="${ROOT_DIR}/conformance/testdata/eras"
-EXPECTED_BLUEPRINT_REVISION="0f0c17e1ca24b062c868d216ae50708fc19c83ab"
+EXPECTED_BLUEPRINT_REVISION="bf217fe52cff412cf3f87809272fc70b66ef401e"
 EXPECTED_ARCHIVE_SHA256="574ff7a17857dfc1f0cf477f7eb9eba1c2a0f901453396a779de4b2392ef6863"
 
 sha256_of() {

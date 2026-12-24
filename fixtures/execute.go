@@ -206,7 +206,7 @@ var strictDecodePlaceholderErrorTexts = map[string]struct{}{
 var strictDecodePlaceholderFixtures = func() map[string]struct{} {
 	fixtures := make(map[string]struct{})
 	fixtures["cardano-ledger/eras/alonzo/test-suite/golden/block.cbor"] = struct{}{}
-	fixtures["cardano-ledger/eras/alonzo/test-suite/golden/tx.cbor"] = struct{}{}
+	fixtures["cardano-ledger/eras/alonzo/impl/golden/tx.cbor"] = struct{}{}
 	for _, era := range []string{
 		"Shelley", "Allegra", "Mary", "Alonzo", "Babbage", "Conway",
 	} {
@@ -248,6 +248,8 @@ func executeFixture(
 		return executeTransactionIDFixture(fixture, fixtureMap)
 	case KindGenesis:
 		return executeGenesisFixture(fixture)
+	case KindStateQueryResult:
+		return executeStateQueryResultFixture(fixture, fixtureMap)
 	case KindProtocolParameters:
 		return executeProtocolParametersFixture(fixture)
 	case KindProtocolParametersUpdate:
@@ -327,7 +329,7 @@ func executeBlockFixture(
 	}
 
 	if counterpart, ok := relatedFixture(fixtureMap, fixture, KindHeader); ok {
-		header, err := decodeExecutionHeader(counterpart)
+		header, err := counterpart.DecodeLedgerHeader()
 		if err != nil {
 			return 0, fmt.Errorf(
 				"failed to decode related header fixture %s: %w",
@@ -361,25 +363,11 @@ func executeBlockFixture(
 	return 1, nil
 }
 
-// examplesDijkstra uses fromShelleyLedgerExamplesPraos, whose HeaderBody
-// contains ten fields. Its curated consensus example uses the Praos codec.
-func decodeExecutionHeader(fixture Fixture) (gcommon.BlockHeader, error) {
-	if fixture.Repo == RepoOuroborosConsensus &&
-		fixture.RelPath == consensusV2FixtureRoot+"Header_Dijkstra" {
-		raw, err := fixture.ConsensusHeaderBytes()
-		if err != nil {
-			return nil, err
-		}
-		return babbage.NewBabbageBlockHeaderFromCbor(raw)
-	}
-	return fixture.DecodeLedgerHeader()
-}
-
 func executeHeaderFixture(
 	fixture Fixture,
 	fixtureMap map[string]Fixture,
 ) (int, error) {
-	header, err := decodeExecutionHeader(fixture)
+	header, err := fixture.DecodeLedgerHeader()
 	if err != nil {
 		return 0, fmt.Errorf(
 			"failed to decode header fixture %s: %w",
@@ -635,6 +623,31 @@ func executeGenesisFixture(fixture Fixture) (int, error) {
 				fixture.RelPath,
 			)
 		}
+	case fixture.Era == "dijkstra":
+		genesis, err := dijkstra.NewDijkstraGenesisFromReader(
+			bytes.NewReader(data),
+		)
+		if err != nil {
+			return 0, fmt.Errorf(
+				"failed to decode Dijkstra genesis fixture %s: %w",
+				fixture.RelPath,
+				err,
+			)
+		}
+		pp := dijkstra.DijkstraProtocolParameters{}
+		if err := pp.UpdateFromGenesis(&genesis); err != nil {
+			return 0, fmt.Errorf(
+				"failed to derive Dijkstra protocol parameters from %s: %w",
+				fixture.RelPath,
+				err,
+			)
+		}
+		if len(pp.CostModels[3]) == 0 || pp.LeiosCommitteeSize == 0 {
+			return 0, fmt.Errorf(
+				"Dijkstra genesis fixture %s did not populate Plutus V4 or Leios parameters",
+				fixture.RelPath,
+			)
+		}
 	case fixture.Era == "conway":
 		genesis, err := conway.NewConwayGenesisFromReader(bytes.NewReader(data))
 		if err != nil {
@@ -760,12 +773,15 @@ func executeTranslationFixture(fixture Fixture) (int, error) {
 				err,
 			)
 		}
-		if len(items) != 5 {
+		if len(items) != translationCaseWidthLegacy &&
+			len(items) != translationCaseWidthWithPurpose {
 			return 0, fmt.Errorf(
-				"unexpected translation case width in %s case %d: got %d want 5",
+				"unexpected translation case width in %s case %d: got %d want %d or %d",
 				fixture.RelPath,
 				caseIdx,
 				len(items),
+				translationCaseWidthLegacy,
+				translationCaseWidthWithPurpose,
 			)
 		}
 		if err := validateTranslationCase(items); err != nil {
@@ -780,6 +796,15 @@ func executeTranslationFixture(fixture Fixture) (int, error) {
 
 	return len(cases), nil
 }
+
+// Upstream TranslationInstance cases are [protocol version, language, UTxO,
+// transaction, result]. Current Alonzo through Conway goldens add the Plutus
+// purpose index before the result; the Dijkstra golden has not been
+// regenerated and keeps the shorter form.
+const (
+	translationCaseWidthLegacy      = 5
+	translationCaseWidthWithPurpose = 6
+)
 
 type translationProtocolVersion struct {
 	cbor.StructAsArray
@@ -810,10 +835,15 @@ func validateTranslationCase(items []cbor.RawMessage) error {
 	if err := validateTranslationTransaction(items[3]); err != nil {
 		return err
 	}
-	if err := validateArbitraryCbor(items[4], "translation expected value"); err != nil {
-		return err
+	if len(items) == translationCaseWidthWithPurpose {
+		if err := validateArbitraryCbor(items[4], "translation plutus purpose"); err != nil {
+			return err
+		}
 	}
-	return nil
+	return validateArbitraryCbor(
+		items[len(items)-1],
+		"translation expected value",
+	)
 }
 
 func validateTranslationTransaction(data []byte) error {

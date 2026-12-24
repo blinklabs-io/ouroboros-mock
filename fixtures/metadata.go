@@ -41,6 +41,7 @@ const (
 	KindProtocolParameters       Kind = "protocol-parameters"
 	KindProtocolParametersUpdate Kind = "protocol-parameters-update"
 	KindReferenceData            Kind = "reference-data"
+	KindStateQueryResult         Kind = "state-query-result"
 	KindTransaction              Kind = "transaction"
 	KindTransactionID            Kind = "transaction-id"
 	KindTranslation              Kind = "translation"
@@ -114,6 +115,11 @@ func classifyFixture(relPath string) (Kind, Format, string) {
 		return KindScript, FormatHex, ""
 	case normalizedPath == plutusV1FixtureRoot+"alwayssucceeds.bin":
 		return KindScript, FormatCBOR, ""
+	case strings.HasPrefix(normalizedPath, ledgerAPIGoldenRoot) &&
+		strings.HasPrefix(baseName, "query"):
+		return KindStateQueryResult, formatFromFilename(baseName), eraFromPath(
+			normalizedPath,
+		)
 	case strings.HasPrefix(baseName, "Block_"):
 		return KindBlock, FormatCBOR, normalizeConsensusEra(
 			strings.TrimPrefix(baseName, "Block_"),
@@ -138,8 +144,9 @@ func classifyFixture(relPath string) (Kind, Format, string) {
 		)
 	case baseName == "translations.cbor":
 		return KindTranslation, FormatCBOR, eraFromPath(normalizedPath)
-	case strings.HasPrefix(baseName, "hex-block-"):
-		return KindBlock, FormatHex, eraFromPath(normalizedPath)
+	case strings.HasPrefix(baseName, "block-") &&
+		strings.HasSuffix(baseName, ".cbor"):
+		return KindBlock, FormatCBOR, eraFromPath(normalizedPath)
 	case baseName == "block.cbor":
 		return KindBlock, FormatCBOR, eraFromPath(normalizedPath)
 	case baseName == "tx.cbor":
