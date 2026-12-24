@@ -60,43 +60,45 @@ func newTestClient(t *testing.T, up *peer.Upstream) *testClient {
 	tc := &testClient{updates: make(chan update, 64)}
 	bfCfg, err := blockfetch.NewConfig()
 	require.NoError(t, err)
+	csCfg, err := chainsync.NewConfig(
+		chainsync.WithPipelineLimit(0),
+		chainsync.WithRollForwardFunc(
+			func(
+				_ chainsync.CallbackContext,
+				_ uint,
+				data any,
+				_ chainsync.Tip,
+			) error {
+				header, ok := data.(ledger.BlockHeader)
+				if !ok {
+					return fmt.Errorf("unexpected header type %T", data)
+				}
+				tc.updates <- update{
+					point: pcommon.NewPoint(
+						header.SlotNumber(),
+						header.Hash().Bytes(),
+					),
+				}
+				return nil
+			},
+		),
+		chainsync.WithRollBackwardFunc(
+			func(
+				_ chainsync.CallbackContext,
+				point pcommon.Point,
+				_ chainsync.Tip,
+			) error {
+				tc.updates <- update{rollback: true, point: point}
+				return nil
+			},
+		),
+	)
+	require.NoError(t, err)
 	conn, err := ouroboros.New(
 		ouroboros.WithConnection(up.Pipe()),
 		ouroboros.WithNetworkMagic(ouroboros_mock.MockNetworkMagic),
 		ouroboros.WithNodeToNode(true),
-		ouroboros.WithChainSyncConfig(chainsync.NewConfig(
-			chainsync.WithPipelineLimit(0),
-			chainsync.WithRollForwardFunc(
-				func(
-					_ chainsync.CallbackContext,
-					_ uint,
-					data any,
-					_ chainsync.Tip,
-				) error {
-					header, ok := data.(ledger.BlockHeader)
-					if !ok {
-						return fmt.Errorf("unexpected header type %T", data)
-					}
-					tc.updates <- update{
-						point: pcommon.NewPoint(
-							header.SlotNumber(),
-							header.Hash().Bytes(),
-						),
-					}
-					return nil
-				},
-			),
-			chainsync.WithRollBackwardFunc(
-				func(
-					_ chainsync.CallbackContext,
-					point pcommon.Point,
-					_ chainsync.Tip,
-				) error {
-					tc.updates <- update{rollback: true, point: point}
-					return nil
-				},
-			),
-		)),
+		ouroboros.WithChainSyncConfig(csCfg),
 		ouroboros.WithBlockFetchConfig(bfCfg),
 	)
 	require.NoError(t, err)

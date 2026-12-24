@@ -101,17 +101,23 @@ func NewFollowerContext(ctx context.Context, cfg FollowerConfig) (*Follower, err
 		_ = cfg.Conn.Close()
 		return nil, err
 	}
+	csCfg, err := chainsync.NewConfig(
+		chainsync.WithIntersectFoundFunc(f.intersectFound),
+		chainsync.WithRollForwardFunc(f.rollForward),
+		chainsync.WithRollBackwardFunc(f.rollBackward),
+		chainsync.WithAwaitReplyFunc(f.awaitReply),
+	)
+	if err != nil {
+		f.events.close()
+		_ = cfg.Conn.Close()
+		return nil, err
+	}
 	conn, err := ouroboros.New(
 		ouroboros.WithConnection(cfg.Conn),
 		ouroboros.WithNetworkMagic(cfg.NetworkMagic),
 		ouroboros.WithNodeToNode(true),
 		ouroboros.WithKeepAlive(cfg.KeepAlive),
-		ouroboros.WithChainSyncConfig(chainsync.NewConfig(
-			chainsync.WithIntersectFoundFunc(f.intersectFound),
-			chainsync.WithRollForwardFunc(f.rollForward),
-			chainsync.WithRollBackwardFunc(f.rollBackward),
-			chainsync.WithAwaitReplyFunc(f.awaitReply),
-		)),
+		ouroboros.WithChainSyncConfig(csCfg),
 		ouroboros.WithBlockFetchConfig(bfCfg),
 	)
 	if err != nil {
