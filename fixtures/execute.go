@@ -773,15 +773,12 @@ func executeTranslationFixture(fixture Fixture) (int, error) {
 				err,
 			)
 		}
-		if len(items) != translationCaseWidthLegacy &&
-			len(items) != translationCaseWidthWithPurpose {
+		if !translationCaseWidthAllowed(fixture.Era, len(items)) {
 			return 0, fmt.Errorf(
-				"unexpected translation case width in %s case %d: got %d want %d or %d",
+				"unexpected translation case width in %s case %d: got %d",
 				fixture.RelPath,
 				caseIdx,
 				len(items),
-				translationCaseWidthLegacy,
-				translationCaseWidthWithPurpose,
 			)
 		}
 		if err := validateTranslationCase(items); err != nil {
@@ -798,13 +795,20 @@ func executeTranslationFixture(fixture Fixture) (int, error) {
 }
 
 // Upstream TranslationInstance cases are [protocol version, language, UTxO,
-// transaction, result]. Current Alonzo through Conway goldens add the Plutus
-// purpose index before the result; the Dijkstra golden has not been
-// regenerated and keeps the shorter form.
+// transaction, Plutus purpose, result], and upstream decodes exactly six
+// fields. The Dijkstra golden predates the purpose field and has no upstream
+// decoder, so it alone may still carry the five-field form.
 const (
 	translationCaseWidthLegacy      = 5
 	translationCaseWidthWithPurpose = 6
 )
+
+func translationCaseWidthAllowed(era string, width int) bool {
+	if width == translationCaseWidthWithPurpose {
+		return true
+	}
+	return era == "dijkstra" && width == translationCaseWidthLegacy
+}
 
 type translationProtocolVersion struct {
 	cbor.StructAsArray

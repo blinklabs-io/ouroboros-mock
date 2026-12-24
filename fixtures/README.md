@@ -168,11 +168,11 @@ format, era, and underlying error for downstream diagnostics.
 | Fixture family | Shared harness checks | Downstream implementation checks |
 | --- | --- | --- |
 | Blocks and headers | Decode supported era payloads; check paired era, hash, slot and block number | Ledger transitions, consensus acceptance, body proofs and cryptographic validity |
-| Curated consensus `Header_Dijkstra` | Decode the producer's generic ten-field Praos header and check the wrapper era | Current Leios ledger header decoding and consensus acceptance |
+| Curated consensus `Header_Dijkstra` | Decode the producer's twelve-field Leios header with the Dijkstra ledger header decoder and check the wrapper era | Consensus acceptance |
 | Transactions and IDs | Decode supported payloads; compare paired transaction hashes except explicitly unpaired captures | UTxO rules, fees, witnesses, scripts and transaction acceptance |
 | Genesis and protocol parameters | Decode genesis values, derive parameter values, decode and apply parameter updates | Epoch transitions and effects on ledger state |
 | Governance metadata | Validate the imported metadata schema and expected invalid metadata failures | Anchor retrieval and governance state transitions |
-| Translation corpus | Decode every five- or six-field case, validate CBOR context and expected-value containers, and check the transaction container and body hash | Perform era or Plutus context translation and compare its result with the expected value |
+| Translation corpus | Decode every six-field case (five-field for the Dijkstra golden), validate CBOR context and expected-value containers, and check the transaction container and body hash | Perform era or Plutus context translation and compare its result with the expected value |
 | Byron SSC | Decode annotated hex offsets; validate tag-258 sets, map keys, tuple widths, byte strings, nested shares and unsigned certificate epochs | Signature and proof verification, commitment/opening consistency and epoch-state accumulation |
 | Plutus script captures | Check the CBOR byte-string container, pinned PlutusV1 hash and hex/binary byte equality | Program evaluation, budgets and transaction script contexts |
 
@@ -232,12 +232,9 @@ Current upstream exceptions are encoded in the harness rather than ignored:
   transaction/ID pair. The ID value matches the GenTx's referenced input ID,
   not its transaction-body hash. Both fixtures are decoded and checked
   independently; pair comparisons use the explicit unpaired-fixture metadata.
-- The curated consensus `Header_Dijkstra` comes from
-  `examplesDijkstra` through `fromShelleyLedgerExamplesPraos`. That producer
-  constructs a generic ten-field Praos `HeaderBody`. The harness validates
-  that exact producer family with the Praos header codec and retains the
-  consensus era tag. Full current Dijkstra ledger headers use the separate
-  twelve-field Leios header decoder.
+- The Dijkstra `translations.cbor` golden predates the Plutus purpose field
+  and has no upstream decoder, so its cases keep five fields. Alonzo through
+  Conway cases must carry all six.
 
 ## Generated block chains
 

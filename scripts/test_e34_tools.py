@@ -71,7 +71,6 @@ class E34ToolsTests(unittest.TestCase):
         for name, variable in (
             ("ouroboros-consensus", "OUROBOROS_CONSENSUS_SRC"),
             ("cardano-ledger", "CARDANO_LEDGER_SRC"),
-            ("cardano-ledger", "CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC"),
             ("cardano-api", "CARDANO_API_SRC"),
             ("cardano-node", "CARDANO_NODE_SRC"),
         ):
@@ -139,7 +138,6 @@ class E34ToolsTests(unittest.TestCase):
             for name, variable in (
                 ("ouroboros-consensus", "OUROBOROS_CONSENSUS_SRC"),
                 ("cardano-ledger", "CARDANO_LEDGER_SRC"),
-                ("cardano-ledger", "CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC"),
                 ("cardano-api", "CARDANO_API_SRC"),
                 ("cardano-node", "CARDANO_NODE_SRC"),
             ):
