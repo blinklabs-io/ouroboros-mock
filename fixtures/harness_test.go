@@ -143,7 +143,7 @@ func TestHarnessIntegration(t *testing.T) {
 
 	t.Run("LookupFixture", func(t *testing.T) {
 		fixture, err := harness.Fixture(
-			"cardano-ledger/eras/alonzo/test-suite/golden/tx.cbor",
+			"cardano-ledger/eras/alonzo/impl/golden/tx.cbor",
 		)
 		if err != nil {
 			t.Fatalf("Fixture failed: %v", err)
@@ -390,6 +390,10 @@ func TestFixtureExecutionHarness(t *testing.T) {
 		if conwayUpdate.GovActionDeposit == nil {
 			t.Fatal("expected Conway update to include governance deposit")
 		}
+		// The upstream update golden carries the same governance deposit as
+		// the base golden, so move the base off it for the update to be
+		// observable.
+		conwayParams.GovActionDeposit = *conwayUpdate.GovActionDeposit + 1
 		beforeGovActionDeposit := conwayParams.GovActionDeposit
 		if err := update.ApplyTo(conwayParams); err != nil {
 			t.Fatalf("ApplyTo failed: %v", err)

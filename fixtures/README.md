@@ -18,7 +18,6 @@ offline or local verification, you can point it at existing checkouts:
 ```bash
 OUROBOROS_CONSENSUS_SRC=/tmp/ouroboros-consensus \
 CARDANO_LEDGER_SRC=/tmp/cardano-ledger \
-CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC=/tmp/cardano-ledger-dijkstra-golden \
 CARDANO_API_SRC=/tmp/cardano-api \
 CARDANO_NODE_SRC=/tmp/cardano-node \
 make download-upstream-fixtures
@@ -29,8 +28,9 @@ Current sources:
 - `ouroboros-consensus`: raw `Block_*`, `Header_*`, `GenTx_*`, and
   `GenTxId_*` fixtures from `ouroboros-consensus-cardano/golden/cardano/`
 - `cardano-ledger`: era protocol parameter goldens, a small Alonzo CBOR
-  fixture set, four Byron SSC annotated CBOR dumps, and the Dijkstra
-  transaction CBOR fixture
+  fixture set, four Byron SSC annotated CBOR dumps, the Dijkstra
+  transaction CBOR and genesis JSON fixtures, and the Dijkstra
+  `cardano-ledger-api` state-query result goldens (CBOR and JSON)
 - `cardano-api`: canonical JSON, protocol-parameter, genesis, and governance
   anchor fixtures, plus paired PlutusV1 hex and binary script captures
 - `cardano-node`: testnet genesis spec fixtures
@@ -76,15 +76,14 @@ Intentional exclusions:
 ### Curated source contracts
 
 The updater pins each upstream revision and copies selected files without
-rewriting them. The Dijkstra transaction CBOR fixture comes from
-`IntersectMBO/cardano-ledger` revision
-`6d57bb507f256666695d94ea2f2ba1cf52f059ae`; it is imported separately because
-the existing ledger fixture revision predates it. Upstream's
-`eras/dijkstra/impl/golden/hashtx.hex` is Dijkstra `hashTx` of this same
-transaction: Blake2b-256 over the body, witness and auxiliary-data hashes
-followed by the CBOR `isValid` flag. It is neither the transaction ID nor a
-hash of the whole `tx.cbor`, so it is not paired with this fixture as a
-transaction-ID check.
+rewriting them. The Dijkstra transaction CBOR, genesis JSON and state-query goldens come from
+the same `IntersectMBO/cardano-ledger` revision as the other ledger goldens.
+Each state-query golden is one array of results of a single query. The CBOR
+files hold the bare ledger result and are decoded with gouroboros result
+types; each JSON file pairs with its CBOR file and must hold the same number
+of samples. `queryStakePoolState` is decoded as
+`localstatequery.StakePoolStateResult`, so every pool record must be a valid
+stake pool state entry.
 The harness decodes `tx.cbor` and checks its Dijkstra account-balance interval
 fields and absent starting intervals. Byron `ssc/CommitmentsMap`,
 `OpeningsMap`, `SharesMap` and `VssCertificatesMap` retain their original
@@ -170,11 +169,11 @@ format, era, and underlying error for downstream diagnostics.
 | Fixture family | Shared harness checks | Downstream implementation checks |
 | --- | --- | --- |
 | Blocks and headers | Decode supported era payloads; check paired era, hash, slot and block number | Ledger transitions, consensus acceptance, body proofs and cryptographic validity |
-| Curated consensus `Header_Dijkstra` | Decode the producer's generic ten-field Praos header and check the wrapper era | Current Leios ledger header decoding and consensus acceptance |
+| Curated consensus `Header_Dijkstra` | Decode the producer's twelve-field Leios header with the Dijkstra ledger header decoder and check the wrapper era | Consensus acceptance |
 | Transactions and IDs | Decode supported payloads; compare paired transaction hashes except explicitly unpaired captures | UTxO rules, fees, witnesses, scripts and transaction acceptance |
 | Genesis and protocol parameters | Decode genesis values, derive parameter values, decode and apply parameter updates | Epoch transitions and effects on ledger state |
 | Governance metadata | Validate the imported metadata schema and expected invalid metadata failures | Anchor retrieval and governance state transitions |
-| Translation corpus | Decode every five-field case, validate CBOR context and expected-value containers, and check the transaction container and body hash | Perform era or Plutus context translation and compare its result with the expected value |
+| Translation corpus | Decode every six-field case (five-field for the Dijkstra golden), validate CBOR context and expected-value containers, and check the transaction container and body hash | Perform era or Plutus context translation and compare its result with the expected value |
 | Byron SSC | Decode annotated hex offsets; validate tag-258 sets, map keys, tuple widths, byte strings, nested shares and unsigned certificate epochs | Signature and proof verification, commitment/opening consistency and epoch-state accumulation |
 | Plutus script captures | Check the CBOR byte-string container, pinned PlutusV1 hash and hex/binary byte equality | Program evaluation, budgets and transaction script contexts |
 
@@ -234,12 +233,9 @@ Current upstream exceptions are encoded in the harness rather than ignored:
   transaction/ID pair. The ID value matches the GenTx's referenced input ID,
   not its transaction-body hash. Both fixtures are decoded and checked
   independently; pair comparisons use the explicit unpaired-fixture metadata.
-- The curated consensus `Header_Dijkstra` comes from
-  `examplesDijkstra` through `fromShelleyLedgerExamplesPraos`. That producer
-  constructs a generic ten-field Praos `HeaderBody`. The harness validates
-  that exact producer family with the Praos header codec and retains the
-  consensus era tag. Full current Dijkstra ledger headers use the separate
-  twelve-field Leios header decoder.
+- The Dijkstra `translations.cbor` golden predates the Plutus purpose field
+  and has no upstream decoder, so its cases keep five fields. Alonzo through
+  Conway cases must carry all six.
 
 ## Generated block chains
 

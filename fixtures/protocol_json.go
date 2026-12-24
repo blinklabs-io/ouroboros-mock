@@ -1498,6 +1498,8 @@ func knownCostModelVersion(name string) (uint, bool) {
 		return 1, true
 	case "PlutusV3":
 		return 2, true
+	case "PlutusV4":
+		return 3, true
 	default:
 		return 0, false
 	}

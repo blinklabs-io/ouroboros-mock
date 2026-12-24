@@ -21,6 +21,7 @@ import (
 
 	"github.com/blinklabs-io/gouroboros/ledger/common"
 	"github.com/blinklabs-io/gouroboros/ledger/conway"
+	"github.com/blinklabs-io/ouroboros-mock/ledger"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,6 +51,15 @@ func voteOnExpiry(
 		Type: common.VoterTypeDRepKeyHash,
 		Hash: common.Blake2b224{0xe2},
 	}
+	// The rule skips votes by voters the ledger does not know, so the DRep
+	// must be registered for the expiry check to run.
+	drep := common.Credential{
+		CredType:   common.CredentialTypeAddrKeyHash,
+		Credential: voter.Hash,
+	}
+	deposit := uint64(0)
+	sm.drepRegistrations[ledger.NewRewardAccountKey(drep)] = &deposit
+	sm.govState.RegisterDRepCredentialUntil(drep, expiresAfter+1)
 	tx := &conway.ConwayTransaction{TxIsValid: true}
 	tx.Body.TxVotingProcedures = common.VotingProcedures{
 		&voter: {&actionId: common.VotingProcedure{Vote: common.GovVoteYes}},
