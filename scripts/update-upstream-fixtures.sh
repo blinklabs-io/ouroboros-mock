@@ -8,14 +8,10 @@ ROOT_DIR=$(
 DEST_DIR="${ROOT_DIR}/fixtures/upstream"
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ouroboros-mock-fixtures.XXXXXX")
 
-OUROBOROS_CONSENSUS_REVISION=${OUROBOROS_CONSENSUS_REVISION:-259e00754b326a1e645b94c084815aab7f3797c2}
-CARDANO_LEDGER_REVISION=${CARDANO_LEDGER_REVISION:-82a4485f4b34da4752538cda7504aef346b9953b}
-CARDANO_LEDGER_DIJKSTRA_GOLDEN_REVISION=${CARDANO_LEDGER_DIJKSTRA_GOLDEN_REVISION:-6d57bb507f256666695d94ea2f2ba1cf52f059ae}
-# Not inherited from CARDANO_LEDGER_SRC: that checkout is pinned to an older
-# ledger revision that predates the Dijkstra tx.cbor golden.
-CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC=${CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC:-}
-CARDANO_API_REVISION=${CARDANO_API_REVISION:-c57b8893544aca0855b70bc07330005b7b514054}
-CARDANO_NODE_REVISION=${CARDANO_NODE_REVISION:-126efd54008b8f0f33b236a2fab43a16a1f3b4f1}
+OUROBOROS_CONSENSUS_REVISION=${OUROBOROS_CONSENSUS_REVISION:-ea09ca5b783e3a71c3d71a131235d0fa053ab900}
+CARDANO_LEDGER_REVISION=${CARDANO_LEDGER_REVISION:-ee2f709102d1aeab90997d2fb402e2cfbcbba91b}
+CARDANO_API_REVISION=${CARDANO_API_REVISION:-2d4e663ddc7656e85f28359e52cd0010dfc748dc}
+CARDANO_NODE_REVISION=${CARDANO_NODE_REVISION:-d9ee5c7aae585c611c1f16111da100955451b998}
 
 trap 'rm -rf "${WORK_DIR}"' EXIT
 
@@ -102,11 +98,6 @@ ledger_root=$(
 		"${CARDANO_LEDGER_REVISION}" \
 		"${CARDANO_LEDGER_SRC:-}"
 )
-dijkstra_ledger_golden_root=$(stage_repo \
-	"cardano-ledger" \
-	"https://github.com/IntersectMBO/cardano-ledger" \
-	"${CARDANO_LEDGER_DIJKSTRA_GOLDEN_REVISION}" \
-	"${CARDANO_LEDGER_DIJKSTRA_GOLDEN_SRC}")
 api_root=$(
 	stage_repo \
 		"cardano-api" \
@@ -168,9 +159,9 @@ ledger_files=(
 	"eras/shelley/impl/golden/pparams.json"
 	"eras/shelley/impl/golden/pparams-update.json"
 	"eras/alonzo/test-suite/golden/block.cbor"
-	"eras/alonzo/test-suite/golden/hex-block-node-issue-4228.cbor"
+	"eras/alonzo/test-suite/golden/block-node-issue-4228.cbor"
 	"eras/alonzo/test-suite/golden/mainnet-alonzo-genesis.json"
-	"eras/alonzo/test-suite/golden/tx.cbor"
+	"eras/alonzo/impl/golden/tx.cbor"
 )
 
 for era in alonzo babbage conway dijkstra; do
@@ -181,10 +172,23 @@ for era in alonzo babbage conway dijkstra; do
 	)
 done
 
-copy_with_parents "${ledger_root}" "cardano-ledger" "${ledger_files[@]}"
-
-copy_with_parents "${dijkstra_ledger_golden_root}" "cardano-ledger" \
+ledger_files+=(
 	"eras/dijkstra/impl/golden/tx.cbor"
+	"eras/dijkstra/impl/golden/dijkstra-genesis.json"
+)
+
+# Every Dijkstra state-query result golden, as CBOR and as JSON.
+for query_dir in cbor json; do
+	while IFS= read -r query_file; do
+		ledger_files+=("${query_file}")
+	done < <(
+		cd "${ledger_root}" &&
+			find "libs/cardano-ledger-api/golden/dijkstra/${query_dir}" \
+				-type f -name 'query*' | LC_ALL=C sort
+	)
+done
+
+copy_with_parents "${ledger_root}" "cardano-ledger" "${ledger_files[@]}"
 
 api_files=(
 	"cardano-api/test/cardano-api-golden/files/Script/PlutusScriptV1/alwayssucceeds.bin"

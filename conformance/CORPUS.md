@@ -16,7 +16,7 @@ the submodule.
 | Field | Value |
 | --- | --- |
 | Source | [Cardano Blueprint conformance-test-vectors](https://github.com/cardano-scaling/cardano-blueprint/tree/main/src/ledger/conformance-test-vectors) |
-| Blueprint revision | `0f0c17e1ca24b062c868d216ae50708fc19c83ab` |
+| Blueprint revision | `bf217fe52cff412cf3f87809272fc70b66ef401e` |
 | `vectors.tar.gz` SHA-256 | `574ff7a17857dfc1f0cf477f7eb9eba1c2a0f901453396a779de4b2392ef6863` |
 | Archive size | 1,780,623 bytes |
 | Extracted size | 19,920,523 bytes in 2,652 files |

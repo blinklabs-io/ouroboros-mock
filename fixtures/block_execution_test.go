@@ -92,7 +92,7 @@ func TestConsensusDijkstraBlockExecutionValidatesFullBody(t *testing.T) {
 	}
 }
 
-func TestConsensusDijkstraPraosExampleUsesProducerCodec(t *testing.T) {
+func TestConsensusDijkstraHeaderExampleUsesLeiosCodec(t *testing.T) {
 	t.Parallel()
 	const relPath = "ouroboros-consensus/ouroboros-consensus-cardano/" +
 		"golden/cardano/CardanoNodeToNodeVersion2/Header_Dijkstra"
@@ -104,8 +104,7 @@ func TestConsensusDijkstraPraosExampleUsesProducerCodec(t *testing.T) {
 	wrapped, err := fixture.ConsensusHeader()
 	require.NoError(t, err)
 	require.Equal(t, uint(7), wrapped.Era)
-	// gouroboros decodes the 10-field Praos body cardano-node forges for
-	// Dijkstra, leaving the Leios extension unset.
+	// The producer's header body carries the twelve Leios header fields.
 	_, err = fixture.DecodeLedgerHeader()
 	require.NoError(t, err)
 
@@ -116,7 +115,7 @@ func TestConsensusDijkstraPraosExampleUsesProducerCodec(t *testing.T) {
 	var fields []cbor.RawMessage
 	_, err = cbor.Decode(header[0], &fields)
 	require.NoError(t, err)
-	require.Len(t, fields, 10)
+	require.Len(t, fields, 12)
 	fields[2] = encodeFixtureTestCBOR(t, bytes.Repeat([]byte{0xab}, 31))
 	corruptHeader := encodeFixtureTestCBOR(t, []any{
 		cbor.RawMessage(encodeFixtureTestCBOR(t, fields)),
@@ -138,7 +137,7 @@ func TestConsensusDijkstraPraosExampleUsesProducerCodec(t *testing.T) {
 	}{
 		{"producer_example", original, true},
 		{"invalid_hash", corrupt, false},
-		{"different_header_family", currentHeader, false},
+		{"builder_header", currentHeader, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
