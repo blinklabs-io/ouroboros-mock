@@ -67,8 +67,9 @@ func (r *responder) requestNext(ctx chainsync.CallbackContext) error {
 	return action(ctx.Server)
 }
 
-func (r *responder) config() chainsync.Config {
-	return chainsync.NewConfig(
+func (r *responder) config(t *testing.T) chainsync.Config {
+	t.Helper()
+	cfg, err := chainsync.NewConfig(
 		chainsync.WithFindIntersectFunc(
 			func(_ chainsync.CallbackContext, points []pcommon.Point) (pcommon.Point, chainsync.Tip, error) {
 				return r.findIntersect(points)
@@ -76,6 +77,8 @@ func (r *responder) config() chainsync.Config {
 		),
 		chainsync.WithRequestNextFunc(r.requestNext),
 	)
+	require.NoError(t, err)
+	return cfg
 }
 
 // newHarness starts a harness for the given mode wired to the responder. The
@@ -89,7 +92,7 @@ func newHarness(
 	t.Helper()
 	h, err := csmock.New(csmock.Config{
 		Mode:      mode,
-		ChainSync: r.config(),
+		ChainSync: r.config(t),
 	})
 	require.NoError(t, err)
 	return h
@@ -596,7 +599,7 @@ func TestObserveAfterClose(t *testing.T) {
 		},
 	}
 	h, err := csmock.New(
-		csmock.Config{Mode: csmock.ModeNtC, ChainSync: r.config()},
+		csmock.Config{Mode: csmock.ModeNtC, ChainSync: r.config(t)},
 	)
 	require.NoError(t, err)
 	require.NoError(t, h.Close())

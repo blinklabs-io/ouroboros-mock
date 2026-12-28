@@ -106,12 +106,15 @@ func TestExampleDriveChainServer(t *testing.T) {
 
 	srv := &exampleChainServer{chain: chain}
 
+	csCfg, err := chainsync.NewConfig(
+		chainsync.WithFindIntersectFunc(srv.findIntersect),
+		chainsync.WithRequestNextFunc(srv.requestNext),
+	)
+	require.NoError(t, err)
+
 	h, err := csmock.New(csmock.Config{
-		Mode: csmock.ModeNtC,
-		ChainSync: chainsync.NewConfig(
-			chainsync.WithFindIntersectFunc(srv.findIntersect),
-			chainsync.WithRequestNextFunc(srv.requestNext),
-		),
+		Mode:      csmock.ModeNtC,
+		ChainSync: csCfg,
 	})
 	require.NoError(t, err)
 	defer h.Close()
