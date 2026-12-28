@@ -140,6 +140,27 @@ new events without stalling protocols; `DroppedEvents()` reports the number
 discarded. Tests that require every event must consume the channel as protocols
 run and check that `DroppedEvents()` is zero.
 
+### Ledger State Snapshots
+
+The `ledgerstate` package encodes a Conway `NewEpochState`, the ledger state
+cardano-node stores in a ledger snapshot, from typed accounts, pools, DReps,
+UTxOs, pots, stake snapshots and governance state. The layout is that of
+cardano-node 11.2.
+
+```go
+state := fixtures.ConwayLedgerState() // or a ledgerstate.NewEpochState literal
+state.Treasury = 42
+raw, err := state.Encode()
+```
+
+`fixtures.ConwayLedgerStateCBOR()` returns the committed encoding of
+`fixtures.ConwayLedgerState()`; regenerate it with `go generate ./fixtures`.
+
+The output is the `NewEpochState` alone, without the hard-fork combinator and
+header state that wrap it in a snapshot file. UTxOs are written inline in the
+MemPack form; a node using UTxO-HD keeps them in a separate tables file.
+Multi-asset values, inline datums and reference scripts are not supported.
+
 ### Certificate Fixtures
 
 The `certificates` package builds every certificate type through Conway.

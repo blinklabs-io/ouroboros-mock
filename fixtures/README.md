@@ -63,6 +63,13 @@ operational certificate inputs.
 competing Conway branch from its rollback point, and two epoch records with
 different nonces and stake distributions.
 
+## Ledger state snapshot
+
+`ConwayLedgerStateCBOR` returns a generated Conway `NewEpochState` built by the
+`ledgerstate` package from the inputs `ConwayLedgerState` returns. It is not an
+upstream capture, so it is not listed in `upstream/manifest.txt`. Regenerate it
+with `go generate ./fixtures`.
+
 Intentional exclusions:
 
 - Cardano Blueprint conformance vectors are imported into `conformance/testdata/`
