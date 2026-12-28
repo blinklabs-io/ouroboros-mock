@@ -47,10 +47,24 @@ func TestExtractCredentialHash(t *testing.T) {
 				Credential: common.Blake2b224(hash(7)),
 			},
 		},
-		"short hash":   {[]any{uint64(0), hash(7)[:27]}, nil},
-		"long hash":    {[]any{uint64(0), append(hash(7), 7)}, nil},
-		"no hash":      {[]any{uint64(0), nil}, nil},
-		"unknown type": {[]any{uint64(2), hash(7)}, nil},
+		"short hash":             {[]any{uint64(0), hash(7)[:27]}, nil},
+		"long hash":              {[]any{uint64(0), append(hash(7), 7)}, nil},
+		"no hash":                {[]any{uint64(0), nil}, nil},
+		"unknown type":           {[]any{uint64(2), hash(7)}, nil},
+		"nil tag":                {[]any{nil, hash(0)}, nil},
+		"nil tag with hash":      {[]any{nil, hash(7)}, nil},
+		"negative tag":           {[]any{int64(-1), hash(0)}, nil},
+		"negative tag with hash": {[]any{int64(-1), hash(7)}, nil},
+		"string tag":             {[]any{"0", hash(0)}, nil},
+		"bytes tag":              {[]any{[]byte{0}, hash(7)}, nil},
+		"large signed tag":       {[]any{int64(2), hash(7)}, nil},
+		"signed script tag": {
+			[]any{int64(1), hash(7)},
+			&common.Credential{
+				CredType:   common.CredentialTypeScriptHash,
+				Credential: common.Blake2b224(hash(7)),
+			},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

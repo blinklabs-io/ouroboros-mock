@@ -2473,6 +2473,27 @@ func unwrapSingleton(v any) any {
 	return v
 }
 
+// credentialTag returns the credential type for an integer tag of exactly 0
+// (key hash) or 1 (script hash). Any other tag is not a credential.
+func credentialTag(tag any) (uint, bool) {
+	var n uint64
+	switch t := tag.(type) {
+	case uint64:
+		n = t
+	case int64:
+		if t < 0 {
+			return 0, false
+		}
+		n = uint64(t)
+	default:
+		return 0, false
+	}
+	if n > common.CredentialTypeScriptHash {
+		return 0, false
+	}
+	return uint(n), true
+}
+
 // extractCredentialHash extracts a Credential from various encodings.
 func extractCredentialHash(raw any) *common.Credential {
 	switch v := raw.(type) {
@@ -2480,12 +2501,11 @@ func extractCredentialHash(raw any) *common.Credential {
 		// [type, hash] format
 		if len(v) >= 2 {
 			cred := &common.Credential{}
-			if credType, ok := v[0].(uint64); ok {
-				if credType > common.CredentialTypeScriptHash {
-					return nil
-				}
-				cred.CredType = uint(credType)
+			credType, ok := credentialTag(v[0])
+			if !ok {
+				return nil
 			}
+			cred.CredType = credType
 			extracted := false
 			switch h := v[1].(type) {
 			case []byte:
