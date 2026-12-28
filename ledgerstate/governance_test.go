@@ -364,3 +364,99 @@ func encodeGovernance(t *testing.T, g ledgerstate.Governance) cbor.RawMessage {
 	require.NoError(t, err)
 	return out
 }
+
+// TestEncodeRejectsNilEnactedInputs requires hand-built enacted actions with a
+// nil pointer, nil map key or nil withdrawal address to return an error from
+// Encode instead of panicking.
+func TestEncodeRejectsNilEnactedInputs(t *testing.T) {
+	t.Parallel()
+
+	account := fill28(0x11)
+	cold := keyCred(fill28(0x33))
+	addr := rewardAddress(t, fill28(0x21))
+	enact := func(
+		action common.GovAction,
+		actionType common.GovActionType,
+	) []ledgerstate.Proposal {
+		return []ledgerstate.Proposal{proposal(t, 1, 1, account, action, actionType)}
+	}
+	for name, c := range map[string]struct {
+		enacted []ledgerstate.Proposal
+		want    string
+	}{
+		"nil action": {
+			enact(nil, common.GovActionTypeInfo), "unsupported enacted governance action",
+		},
+		"nil parameter change": {
+			enact((*conway.ConwayParameterChangeGovAction)(nil), common.GovActionTypeParameterChange),
+			"nil enacted governance action",
+		},
+		"nil hard fork": {
+			enact((*common.HardForkInitiationGovAction)(nil), common.GovActionTypeHardForkInitiation),
+			"nil enacted governance action",
+		},
+		"nil treasury withdrawal": {
+			enact((*common.TreasuryWithdrawalGovAction)(nil), common.GovActionTypeTreasuryWithdrawal),
+			"nil enacted governance action",
+		},
+		"nil no confidence": {
+			enact((*common.NoConfidenceGovAction)(nil), common.GovActionTypeNoConfidence),
+			"nil enacted governance action",
+		},
+		"nil update committee": {
+			enact((*common.UpdateCommitteeGovAction)(nil), common.GovActionTypeUpdateCommittee),
+			"nil enacted governance action",
+		},
+		"nil new constitution": {
+			enact((*common.NewConstitutionGovAction)(nil), common.GovActionTypeNewConstitution),
+			"nil enacted governance action",
+		},
+		"nil info": {
+			enact((*common.InfoGovAction)(nil), common.GovActionTypeInfo),
+			"nil enacted governance action",
+		},
+		"nil committee key": {
+			enact(&common.UpdateCommitteeGovAction{
+				Type:       uint(common.GovActionTypeUpdateCommittee),
+				CredEpochs: map[*common.Credential]uint64{nil: 30},
+				Quorum:     cbor.Rat{Rat: big.NewRat(1, 2)},
+			}, common.GovActionTypeUpdateCommittee),
+			"nil committee credential",
+		},
+		"nil withdrawal address": {
+			enact(&common.TreasuryWithdrawalGovAction{
+				Type:        uint(common.GovActionTypeTreasuryWithdrawal),
+				Withdrawals: map[*common.Address]uint64{nil: 5},
+			}, common.GovActionTypeTreasuryWithdrawal),
+			"nil withdrawal address",
+		},
+		"valid committee key": {
+			enact(&common.UpdateCommitteeGovAction{
+				Type:       uint(common.GovActionTypeUpdateCommittee),
+				CredEpochs: map[*common.Credential]uint64{&cold: 30},
+				Quorum:     cbor.Rat{Rat: big.NewRat(1, 2)},
+			}, common.GovActionTypeUpdateCommittee),
+			"",
+		},
+		"valid withdrawal address": {
+			enact(&common.TreasuryWithdrawalGovAction{
+				Type:        uint(common.GovActionTypeTreasuryWithdrawal),
+				Withdrawals: map[*common.Address]uint64{&addr: 5},
+			}, common.GovActionTypeTreasuryWithdrawal),
+			"",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			state := validationState()
+			state.Governance.Enacted = c.enacted
+			var err error
+			require.NotPanics(t, func() { _, err = state.Encode() })
+			if c.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, c.want)
+		})
+	}
+}

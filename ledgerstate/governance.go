@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/blinklabs-io/gouroboros/cbor"
@@ -160,6 +161,16 @@ func (e *encoder) stakeCredential(a common.Address) common.Credential {
 	return cred
 }
 
+// isNilAction reports whether the action is a nil interface or a typed nil
+// pointer, which cannot be inspected without a nil dereference.
+func isNilAction(action common.GovAction) bool {
+	if action == nil {
+		return false
+	}
+	v := reflect.ValueOf(action)
+	return v.Kind() == reflect.Pointer && v.IsNil()
+}
+
 // enact applies the enacted proposals in order, as the ledger's ENACT rule does.
 func (e *encoder) enact(g Governance) enactState {
 	st := enactState{
@@ -182,7 +193,12 @@ func (e *encoder) enact(g Governance) enactState {
 	}
 	for i := range g.Enacted {
 		id := &g.Enacted[i].Id
-		switch a := g.Enacted[i].Procedure.PPGovAction.Action.(type) {
+		action := g.Enacted[i].Procedure.PPGovAction.Action
+		if isNilAction(action) {
+			e.fail(fmt.Errorf("nil enacted governance action %T", action))
+			continue
+		}
+		switch a := action.(type) {
 		case *conway.ConwayParameterChangeGovAction:
 			updateParams(func(pp *conway.ConwayProtocolParameters) {
 				if err := pp.ApplyUpdate(&a.ParamUpdate); err != nil {
@@ -198,6 +214,10 @@ func (e *encoder) enact(g Governance) enactState {
 			st.roots.HardFork = id
 		case *common.TreasuryWithdrawalGovAction:
 			for addr, amount := range a.Withdrawals {
+				if addr == nil {
+					e.fail(errors.New("nil withdrawal address in enacted treasury withdrawal"))
+					continue
+				}
 				cred := keyOf(e.stakeCredential(*addr))
 				st.withdrawals[cred] = e.sum(st.withdrawals[cred], amount)
 			}
@@ -215,6 +235,10 @@ func (e *encoder) enact(g Governance) enactState {
 				delete(members, keyOf(removed))
 			}
 			for cred, expiry := range a.CredEpochs {
+				if cred == nil {
+					e.fail(errors.New("nil committee credential in enacted committee update"))
+					continue
+				}
 				members[keyOf(*cred)] = expiry
 			}
 			committee := &Committee{Threshold: a.Quorum.Rat}
