@@ -182,7 +182,8 @@ func (e *encoder) certState(c CertState, protocolMajor uint) cbor.RawMessage {
 
 	pools := map[common.PoolKeyHash]cbor.RawMessage{}
 	vrfKeys := map[common.Blake2b256]uint64{}
-	for operator, p := range e.poolsByOperator(c.Pools) {
+	registered := e.poolsByOperator(c.Pools)
+	for operator, p := range registered {
 		pools[operator] = e.poolState(p, delegators[operator])
 		if protocolMajor >= vrfKeyIndexProtocolVersion {
 			vrfKeys[p.VrfKeyHash]++
@@ -193,8 +194,14 @@ func (e *encoder) certState(c CertState, protocolMajor uint) cbor.RawMessage {
 		e.fail(fmt.Errorf("unknown network %d", c.NetworkId))
 	}
 	for operator, p := range e.poolsByOperator(c.FuturePools) {
-		if _, ok := pools[operator]; !ok {
+		active, ok := registered[operator]
+		if !ok {
 			e.fail(fmt.Errorf("future pool %x is not registered", operator[:]))
+		}
+		// A future key counts only when it differs from the active one.
+		if protocolMajor >= vrfKeyIndexProtocolVersion && ok &&
+			p.VrfKeyHash != active.VrfKeyHash {
+			vrfKeys[p.VrfKeyHash]++
 		}
 		future[operator] = e.poolParams(p, c.NetworkId)
 	}
