@@ -91,7 +91,7 @@ func (e *encoder) committee(c *Committee) cbor.RawMessage {
 	for i, m := range c.Members {
 		members[i] = entry[common.Credential]{m.Cold, e.value(m.Expiry)}
 	}
-	return maybe(record(e.credentialMap(members), e.rat(c.Threshold, "committee threshold")))
+	return maybe(record(e.credentialMap(members), e.unitInterval(c.Threshold, "committee threshold")))
 }
 
 func (e *encoder) constitution(c Constitution) cbor.RawMessage {

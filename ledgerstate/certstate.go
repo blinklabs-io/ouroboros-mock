@@ -39,6 +39,15 @@ func (e *encoder) rat(r *big.Rat, name string) cbor.RawMessage {
 	return e.value(&cbor.Rat{Rat: r})
 }
 
+// unitInterval encodes a rational the ledger decodes as a UnitInterval, which
+// rejects values outside [0, 1].
+func (e *encoder) unitInterval(r *big.Rat, name string) cbor.RawMessage {
+	if r != nil && (r.Sign() < 0 || r.Cmp(big.NewRat(1, 1)) > 0) {
+		e.fail(fmt.Errorf("%s must be within [0, 1]", name))
+	}
+	return e.rat(r, name)
+}
+
 func (e *encoder) anchor(a *common.GovAnchor) cbor.RawMessage {
 	if a == nil {
 		return nil
@@ -46,7 +55,21 @@ func (e *encoder) anchor(a *common.GovAnchor) cbor.RawMessage {
 	return record(e.value(a.Url), e.value(a.DataHash[:]))
 }
 
+// drep encodes a DRep, whose key and script forms carry a 28-byte credential
+// and whose predefined forms carry none.
 func (e *encoder) drep(d common.Drep) cbor.RawMessage {
+	switch d.Type {
+	case common.DrepTypeAddrKeyHash, common.DrepTypeScriptHash:
+		if len(d.Credential) != len(common.Blake2b224{}) {
+			e.fail(errors.New("drep credential must be 28 bytes"))
+		}
+	case common.DrepTypeAbstain, common.DrepTypeNoConfidence:
+		if len(d.Credential) != 0 {
+			e.fail(errors.New("predefined drep must have no credential"))
+		}
+	default:
+		e.fail(fmt.Errorf("unknown drep type %d", d.Type))
+	}
 	return e.value(d)
 }
 
@@ -106,7 +129,7 @@ func (e *encoder) poolState(p Pool, delegators []common.Credential) cbor.RawMess
 		record(),
 		e.value(p.Pledge),
 		e.value(p.Cost),
-		e.rat(p.Margin, "pool margin"),
+		e.unitInterval(p.Margin, "pool margin"),
 		e.credential(p.RewardAccount),
 		e.owners(p.Owners),
 		e.relays(p.Relays),
@@ -120,15 +143,19 @@ func (e *encoder) poolState(p Pool, delegators []common.Credential) cbor.RawMess
 // re-registration.
 func (e *encoder) poolParams(p Pool, network uint8) cbor.RawMessage {
 	header := byte(0xe0)
-	if p.RewardAccount.CredType == common.CredentialTypeScriptHash {
+	switch p.RewardAccount.CredType {
+	case common.CredentialTypeAddrKeyHash:
+	case common.CredentialTypeScriptHash:
 		header = 0xf0
+	default:
+		e.fail(errors.New("unknown credential type"))
 	}
 	return record(
 		e.value(p.Operator[:]),
 		e.value(p.VrfKeyHash[:]),
 		e.value(p.Pledge),
 		e.value(p.Cost),
-		e.rat(p.Margin, "pool margin"),
+		e.unitInterval(p.Margin, "pool margin"),
 		e.value(append([]byte{header | network}, p.RewardAccount.Credential[:]...)),
 		e.owners(p.Owners),
 		e.relays(p.Relays),
@@ -325,7 +352,7 @@ func (e *encoder) snapShot(s SnapShot, registered []Pool) stakeSnapShot {
 				record(),
 				e.value(p.Pledge),
 				e.value(p.Cost),
-				e.rat(p.Margin, "pool margin"),
+				e.unitInterval(p.Margin, "pool margin"),
 				e.value(pool.delegators),
 				e.credential(p.RewardAccount),
 			)
