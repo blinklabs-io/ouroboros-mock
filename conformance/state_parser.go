@@ -325,6 +325,15 @@ func ParseInitialState(raw cbor.RawMessage) (*ParsedInitialState, error) {
 			var govState []cbor.RawMessage
 			if _, err := cbor.Decode(utxoState[3], &govState); err == nil &&
 				len(govState) > 2 {
+				// The node's gov state carries the current parameters inline.
+				if len(govState) > 3 {
+					var pparams conway.ConwayProtocolParameters
+					if _, err := cbor.Decode(govState[3], &pparams); err == nil {
+						for version, costs := range pparams.CostModels {
+							state.CostModels[version] = costs
+						}
+					}
+				}
 				var proposals cbor.Value
 				if _, err := cbor.Decode(govState[0], &proposals); err == nil {
 					_ = parseProposals(state, proposals.Value())
@@ -1096,31 +1105,34 @@ func decodeCompactAdaOnlyOutput(raw []byte) (common.TransactionOutput, bool) {
 	if err != nil {
 		return nil, false
 	}
-	coin, ok := decodeCompactCoin(raw[62:])
-	if !ok {
+	coin, coinEnd, ok := decodeCompactValueCoinWithEnd(raw[62:])
+	if !ok || raw[62] != 0 {
 		return nil, false
+	}
+	if raw[0] == 3 {
+		// The datum hash is packed as four words, each read big-endian from
+		// the hash and written little-endian.
+		packed := raw[62+coinEnd:]
+		var datumHash common.Blake2b256
+		if len(packed) != len(datumHash) {
+			return nil, false
+		}
+		for i := 0; i < len(datumHash); i += 8 {
+			binary.BigEndian.PutUint64(
+				datumHash[i:],
+				binary.LittleEndian.Uint64(packed[i:]),
+			)
+		}
+		return canonicalizeCompactOutput(&alonzo.AlonzoTransactionOutput{
+			OutputAddress:   address,
+			OutputAmount:    mary.MaryTransactionOutputValue{Amount: coin},
+			OutputDatumHash: &datumHash,
+		})
 	}
 	return canonicalizeCompactOutput(&shelley.ShelleyTransactionOutput{
 		OutputAddress: address,
 		OutputAmount:  coin,
 	})
-}
-
-func decodeCompactCoin(raw []byte) (uint64, bool) {
-	if len(raw) < 2 || raw[0] != 0 {
-		return 0, false
-	}
-	var coin uint64
-	for _, b := range raw[1:] {
-		if coin > (math.MaxUint64 >> 7) {
-			return 0, false
-		}
-		coin = coin<<7 | uint64(b&0x7f)
-		if b&0x80 == 0 {
-			return coin, true
-		}
-	}
-	return 0, false
 }
 
 //nolint:gosec // bounds are checked before each compact-length conversion.
@@ -1273,20 +1285,66 @@ func parsePoolState(state *ParsedInitialState, poolStateRaw any) error {
 		return nil
 	}
 
-	// stakePoolParams at poolState[0]
-	if poolParams, ok := poolState[0].(map[any]any); ok {
-		for k, v := range poolParams {
-			poolId := extractBlake2b224(k)
-			if poolId != nil {
-				state.PoolRegistrations[*poolId] = true
-				if rewardAccount := extractPoolRewardAccount(v); rewardAccount != nil {
-					state.PoolRewardAccounts[*poolId] = *rewardAccount
-				}
+	// stakePoolParams at poolState[0], or the registered pool records at
+	// poolState[1] when the VRF key index leads.
+	pools, indexed := indexedPoolRecords(poolState)
+	if !indexed {
+		pools, _ = poolState[0].(map[any]any)
+	}
+	for k, v := range pools {
+		poolId := extractBlake2b224(k)
+		if poolId != nil {
+			state.PoolRegistrations[*poolId] = true
+			rewardAccount := extractPoolRewardAccount(v)
+			if indexed {
+				rewardAccount = extractPoolRecordAccount(v)
+			}
+			if rewardAccount != nil {
+				state.PoolRewardAccounts[*poolId] = *rewardAccount
 			}
 		}
 	}
 
 	return nil
+}
+
+// indexedPoolRecords returns the pools of the node's PState,
+// [vrfKeyHashes, stakePools, futureStakePoolParams, retiring]. The index maps
+// a VRF key hash to its use count, which tells it from the pool map that
+// leads the older [poolParams, futureParams, retiring, deposits] layout.
+func indexedPoolRecords(poolState []any) (map[any]any, bool) {
+	if len(poolState) != 4 {
+		return nil, false
+	}
+	index, ok := poolState[0].(map[any]any)
+	if !ok {
+		return nil, false
+	}
+	for _, count := range index {
+		if _, ok := unwrapPointer(count).(uint64); !ok {
+			return nil, false
+		}
+	}
+	pools, ok := poolState[1].(map[any]any)
+	return pools, ok && len(pools) > 0
+}
+
+// extractPoolRecordAccount reads the account credential of a StakePoolState:
+// [vrf, blsKey, pledge, cost, margin, account, ...]. Records written before
+// the ledger added blsKey are one field shorter.
+func extractPoolRecordAccount(raw any) *mockledger.RewardAccountKey {
+	record, ok := unwrapPointer(raw).([]any)
+	if !ok {
+		return nil
+	}
+	index := 5
+	if len(record) == 10 {
+		index = 4
+	}
+	if len(record) <= index {
+		return nil
+	}
+	return extractRewardAccountKey(record[index])
 }
 
 func extractDRepExpiry(raw any) (uint64, bool) {
@@ -2415,6 +2473,27 @@ func unwrapSingleton(v any) any {
 	return v
 }
 
+// credentialTag returns the credential type for an integer tag of exactly 0
+// (key hash) or 1 (script hash). Any other tag is not a credential.
+func credentialTag(tag any) (uint, bool) {
+	var n uint64
+	switch t := tag.(type) {
+	case uint64:
+		n = t
+	case int64:
+		if t < 0 {
+			return 0, false
+		}
+		n = uint64(t)
+	default:
+		return 0, false
+	}
+	if n > common.CredentialTypeScriptHash {
+		return 0, false
+	}
+	return uint(n), true
+}
+
 // extractCredentialHash extracts a Credential from various encodings.
 func extractCredentialHash(raw any) *common.Credential {
 	switch v := raw.(type) {
@@ -2422,27 +2501,34 @@ func extractCredentialHash(raw any) *common.Credential {
 		// [type, hash] format
 		if len(v) >= 2 {
 			cred := &common.Credential{}
-			if credType, ok := v[0].(uint64); ok {
-				cred.CredType = uint(credType)
+			credType, ok := credentialTag(v[0])
+			if !ok {
+				return nil
 			}
+			cred.CredType = credType
+			extracted := false
 			switch h := v[1].(type) {
 			case []byte:
 				if len(h) == 28 {
 					copy(cred.Credential[:], h)
+					extracted = true
 				} else if len(h) == 56 {
 					// Handle hex-encoded bytes
 					if decoded, err := hex.DecodeString(string(h)); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			case cbor.ByteString:
 				b := h.Bytes()
 				if len(b) == 28 {
 					copy(cred.Credential[:], b)
+					extracted = true
 				} else if len(b) == 56 {
 					// Handle hex-encoded bytes
 					if decoded, err := hex.DecodeString(string(b)); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			case string:
@@ -2450,13 +2536,13 @@ func extractCredentialHash(raw any) *common.Credential {
 				if len(h) == 56 {
 					if decoded, err := hex.DecodeString(h); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			}
-			// Only return the credential if we successfully extracted a valid hash.
-			// A zeroed credential indicates extraction failed.
-			var zeroHash common.Blake2b224
-			if cred.Credential == zeroHash {
+			// An all-zero hash is a valid credential, so extraction is tracked
+			// rather than inferred from the value.
+			if !extracted {
 				return nil
 			}
 			return cred
