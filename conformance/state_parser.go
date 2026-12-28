@@ -2481,26 +2481,34 @@ func extractCredentialHash(raw any) *common.Credential {
 		if len(v) >= 2 {
 			cred := &common.Credential{}
 			if credType, ok := v[0].(uint64); ok {
+				if credType > common.CredentialTypeScriptHash {
+					return nil
+				}
 				cred.CredType = uint(credType)
 			}
+			extracted := false
 			switch h := v[1].(type) {
 			case []byte:
 				if len(h) == 28 {
 					copy(cred.Credential[:], h)
+					extracted = true
 				} else if len(h) == 56 {
 					// Handle hex-encoded bytes
 					if decoded, err := hex.DecodeString(string(h)); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			case cbor.ByteString:
 				b := h.Bytes()
 				if len(b) == 28 {
 					copy(cred.Credential[:], b)
+					extracted = true
 				} else if len(b) == 56 {
 					// Handle hex-encoded bytes
 					if decoded, err := hex.DecodeString(string(b)); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			case string:
@@ -2508,13 +2516,13 @@ func extractCredentialHash(raw any) *common.Credential {
 				if len(h) == 56 {
 					if decoded, err := hex.DecodeString(h); err == nil && len(decoded) == 28 {
 						copy(cred.Credential[:], decoded)
+						extracted = true
 					}
 				}
 			}
-			// Only return the credential if we successfully extracted a valid hash.
-			// A zeroed credential indicates extraction failed.
-			var zeroHash common.Blake2b224
-			if cred.Credential == zeroHash {
+			// An all-zero hash is a valid credential, so extraction is tracked
+			// rather than inferred from the value.
+			if !extracted {
 				return nil
 			}
 			return cred
