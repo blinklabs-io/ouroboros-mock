@@ -132,7 +132,11 @@ type Governance struct {
 	PreviousPParams *conway.ConwayProtocolParameters
 	// DRepStake is the DRep stake distribution of the ratification pulser.
 	DRepStake []DRepStake
-	// Enacted, Expired and Delayed are the pending ratification result.
+	// Enacted, Expired and Delayed are the pending ratification result. Each
+	// enacted action is applied to the ratified enact state, and a parameter
+	// or version change becomes the future parameters. Actions are the
+	// pointer types gouroboros decodes. Proposal ids are unique within
+	// Proposals and within Enacted.
 	Enacted []Proposal
 	Expired []common.GovActionId
 	Delayed bool

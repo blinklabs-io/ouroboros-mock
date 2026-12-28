@@ -26,7 +26,7 @@ func (s NewEpochState) Encode() ([]byte, error) {
 	setSnapShot := e.snapShot(s.SnapShots.Set, pools)
 	goSnapShot := e.snapShot(s.SnapShots.Go, pools)
 
-	govState := e.govState(s.Governance, e.drepStates(s.CertState), mark)
+	govState := e.govState(s.Governance, e.drepStates(s.CertState), mark, s.CertState.Accounts)
 	// Each position wraps its snapshot: mark with its epoch and Leios
 	// committee size, set with an empty Leios committee.
 	snapShots := record(
