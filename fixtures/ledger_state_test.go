@@ -15,8 +15,11 @@
 package fixtures_test
 
 import (
+	"math/big"
+	"reflect"
 	"testing"
 
+	"github.com/blinklabs-io/gouroboros/cbor"
 	"github.com/blinklabs-io/ouroboros-mock/conformance"
 	"github.com/blinklabs-io/ouroboros-mock/fixtures"
 	"github.com/stretchr/testify/assert"
@@ -40,4 +43,39 @@ func TestConwayLedgerStateFixture(t *testing.T) {
 	assert.Len(t, parsed.PoolRegistrations, 1)
 	assert.Len(t, parsed.DRepRegistrations, 1)
 	assert.Len(t, parsed.Proposals, 1)
+}
+
+// TestConwayLedgerStateIsIndependentPerCall requires each snapshot and each
+// voting threshold to own its storage, so a caller can change one of them
+// without changing the others.
+func TestConwayLedgerStateIsIndependentPerCall(t *testing.T) {
+	t.Parallel()
+
+	state := fixtures.ConwayLedgerState()
+	snapshots := state.SnapShots
+	require.NotEmpty(t, snapshots.Mark.Stake)
+	snapshots.Mark.Stake[0].Amount++
+	assert.NotEqual(t, snapshots.Mark.Stake[0].Amount, snapshots.Set.Stake[0].Amount, "set")
+	assert.NotEqual(t, snapshots.Mark.Stake[0].Amount, snapshots.Go.Stake[0].Amount, "go")
+
+	params := state.Governance.CurrentPParams
+	seen := map[*big.Rat]string{}
+	for _, group := range []reflect.Value{
+		reflect.ValueOf(params.PoolVotingThresholds),
+		reflect.ValueOf(params.DRepVotingThresholds),
+	} {
+		for i := range group.NumField() {
+			rat, ok := group.Field(i).Interface().(cbor.Rat)
+			if !ok {
+				continue
+			}
+			require.NotNil(t, rat.Rat)
+			name := group.Type().Name() + "." + group.Type().Field(i).Name
+			if other, dup := seen[rat.Rat]; dup {
+				assert.Failf(t, "shared threshold", "%s shares a value with %s", name, other)
+			}
+			seen[rat.Rat] = name
+		}
+	}
+	assert.Len(t, seen, 15)
 }

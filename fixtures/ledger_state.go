@@ -78,9 +78,11 @@ func ConwayLedgerState() ledgerstate.NewEpochState {
 	if err != nil {
 		panic(err)
 	}
-	stake := ledgerstate.SnapShot{Stake: []ledgerstate.Stake{
-		{Credential: alice, Amount: 1_000_000_000, Pool: poolID},
-	}}
+	stake := func() ledgerstate.SnapShot {
+		return ledgerstate.SnapShot{Stake: []ledgerstate.Stake{
+			{Credential: alice, Amount: 1_000_000_000, Pool: poolID},
+		}}
+	}
 
 	return ledgerstate.NewEpochState{
 		Epoch:              100,
@@ -139,7 +141,7 @@ func ConwayLedgerState() ledgerstate.NewEpochState {
 			},
 			CurrentPParams: conwayLedgerStatePParams(),
 		},
-		SnapShots: ledgerstate.SnapShots{Mark: stake, Set: stake, Go: stake},
+		SnapShots: ledgerstate.SnapShots{Mark: stake(), Set: stake(), Go: stake()},
 	}
 }
 
@@ -147,7 +149,7 @@ func conwayLedgerStatePParams() *conway.ConwayProtocolParameters {
 	rat := func(num, den int64) *cbor.Rat {
 		return &cbor.Rat{Rat: big.NewRat(num, den)}
 	}
-	threshold := *rat(2, 3)
+	threshold := func() cbor.Rat { return *rat(2, 3) }
 	return &conway.ConwayProtocolParameters{
 		MinFeeA: 44, MinFeeB: 155381, MaxBlockBodySize: 90112, MaxTxSize: 16384,
 		MaxBlockHeaderSize: 1100, KeyDeposit: 2_000_000, PoolDeposit: 500_000_000,
@@ -161,16 +163,16 @@ func conwayLedgerStatePParams() *conway.ConwayProtocolParameters {
 		MaxBlockExUnits: common.ExUnits{Memory: 62_000_000, Steps: 20_000_000_000},
 		MaxValueSize:    5000, CollateralPercentage: 150, MaxCollateralInputs: 3,
 		PoolVotingThresholds: conway.PoolVotingThresholds{
-			MotionNoConfidence: threshold, CommitteeNormal: threshold,
-			CommitteeNoConfidence: threshold, HardForkInitiation: threshold,
-			PpSecurityGroup: threshold,
+			MotionNoConfidence: threshold(), CommitteeNormal: threshold(),
+			CommitteeNoConfidence: threshold(), HardForkInitiation: threshold(),
+			PpSecurityGroup: threshold(),
 		},
 		DRepVotingThresholds: conway.DRepVotingThresholds{
-			MotionNoConfidence: threshold, CommitteeNormal: threshold,
-			CommitteeNoConfidence: threshold, UpdateToConstitution: threshold,
-			HardForkInitiation: threshold, PpNetworkGroup: threshold,
-			PpEconomicGroup: threshold, PpTechnicalGroup: threshold,
-			PpGovGroup: threshold, TreasuryWithdrawal: threshold,
+			MotionNoConfidence: threshold(), CommitteeNormal: threshold(),
+			CommitteeNoConfidence: threshold(), UpdateToConstitution: threshold(),
+			HardForkInitiation: threshold(), PpNetworkGroup: threshold(),
+			PpEconomicGroup: threshold(), PpTechnicalGroup: threshold(),
+			PpGovGroup: threshold(), TreasuryWithdrawal: threshold(),
 		},
 		MinCommitteeSize: 7, CommitteeTermLimit: 146, GovActionValidityPeriod: 6,
 		GovActionDeposit: 100_000_000_000, DRepDeposit: 500_000_000,
