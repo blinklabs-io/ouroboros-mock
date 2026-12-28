@@ -22,6 +22,7 @@ import (
 	"github.com/blinklabs-io/gouroboros/cbor"
 	"github.com/blinklabs-io/ouroboros-mock/conformance"
 	"github.com/blinklabs-io/ouroboros-mock/fixtures"
+	"github.com/blinklabs-io/ouroboros-mock/ledgerstate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,9 +55,25 @@ func TestConwayLedgerStateIsIndependentPerCall(t *testing.T) {
 	state := fixtures.ConwayLedgerState()
 	snapshots := state.SnapShots
 	require.NotEmpty(t, snapshots.Mark.Stake)
-	snapshots.Mark.Stake[0].Amount++
-	assert.NotEqual(t, snapshots.Mark.Stake[0].Amount, snapshots.Set.Stake[0].Amount, "set")
-	assert.NotEqual(t, snapshots.Mark.Stake[0].Amount, snapshots.Go.Stake[0].Amount, "go")
+	require.NotEmpty(t, snapshots.Set.Stake)
+	require.NotEmpty(t, snapshots.Go.Stake)
+	original := snapshots.Mark.Stake[0].Amount
+	// Changing any one snapshot must leave the other two untouched.
+	named := []struct {
+		name string
+		snap ledgerstate.SnapShot
+	}{{"mark", snapshots.Mark}, {"set", snapshots.Set}, {"go", snapshots.Go}}
+	for _, changed := range named {
+		changed.snap.Stake[0].Amount = original + 1
+		for _, other := range named {
+			if other.name == changed.name {
+				continue
+			}
+			assert.Equal(t, original, other.snap.Stake[0].Amount,
+				"changing %s changed %s", changed.name, other.name)
+		}
+		changed.snap.Stake[0].Amount = original
+	}
 
 	params := state.Governance.CurrentPParams
 	seen := map[*big.Rat]string{}
